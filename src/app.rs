@@ -73,10 +73,12 @@ impl FertilityApp {
                     Ok(decrypted_bytes) => {
                         log::debug!("Decryption successful");
                         if let Ok(app_state_json) = String::from_utf8(decrypted_bytes) {
-                            serde_json::from_str(&app_state_json).unwrap_or_else(|e| {
+                            let mut app: FertilityApp = serde_json::from_str(&app_state_json).unwrap_or_else(|e| {
                                 log::error!("Failed to deserialize app state: {:?}", e);
                                 Default::default()
-                            })
+                            });
+                            app.current_screen = Screen::Welcome;
+                            app
                         } else {
                             log::error!("Failed to convert decrypted bytes to string");
                             Default::default()
@@ -228,9 +230,9 @@ impl eframe::App for FertilityApp {
                 Screen::FertilityChart => {
                     const COLUMNS_PER_ROW: usize = 35;
                     let available_width = ui.available_width();
-                    let cell_size = available_width / COLUMNS_PER_ROW as f32;
+                    let cell_size = (available_width / COLUMNS_PER_ROW as f32).max(50.0);
 
-                    egui::ScrollArea::vertical().show(ui, |ui| {
+                    egui::ScrollArea::horizontal().show(ui, |ui| {
                         egui::Grid::new("fertility_chart_grid")
                             .spacing(egui::Vec2::new(1.0, 1.0))
                             .min_col_width(cell_size)
@@ -260,46 +262,46 @@ impl eframe::App for FertilityApp {
                                             self.blank_texture.as_ref()
                                         };
 
-                                        if let Some(texture) = texture {
-                                            if ui.add(egui::ImageButton::new((texture.id(), egui::vec2(cell_size, cell_size)))).clicked() {
-                                                if absolute_day_index < self.chart_data.entries.len() && self.chart_data.entries[absolute_day_index].is_some() {
-                                                    self.show_read_only_popup = true;
-                                                    self.read_only_entry = self.chart_data.entries[absolute_day_index].clone();
-                                                    self.read_only_day_index = Some(absolute_day_index);
-                                                } else {
-                                                    self.show_data_entry_popup = true;
-                                                    self.editing_day_index = Some(absolute_day_index);
+                                        let response = if let Some(texture) = texture {
+                                            ui.add(egui::ImageButton::new((texture.id(), egui::vec2(cell_size, cell_size))))
+                                        } else {
+                                            ui.add(egui::Button::new(" ").min_size(egui::vec2(cell_size, cell_size)))
+                                        };
+                                        
+                                        if response.clicked() {
+                                            if absolute_day_index < self.chart_data.entries.len() && self.chart_data.entries[absolute_day_index].is_some() {
+                                                self.show_read_only_popup = true;
+                                                self.read_only_entry = self.chart_data.entries[absolute_day_index].clone();
+                                                self.read_only_day_index = Some(absolute_day_index);
+                                            } else {
+                                                self.show_data_entry_popup = true;
+                                                self.editing_day_index = Some(absolute_day_index);
 
-                                                    if absolute_day_index < self.chart_data.entries.len() {
-                                                        if let Some(entry) = &self.chart_data.entries[absolute_day_index] {
-                                                            self.editing_entry = entry.clone();
-                                                        } else {
-                                                            self.editing_entry = FertilityEntry {
-                                                                date: format!("Day {}", absolute_day_index + 1),
-                                                                ..Default::default()
-                                                            };
-                                                        }
+                                                if absolute_day_index < self.chart_data.entries.len() {
+                                                    if let Some(entry) = &self.chart_data.entries[absolute_day_index] {
+                                                        self.editing_entry = entry.clone();
                                                     } else {
                                                         self.editing_entry = FertilityEntry {
                                                             date: format!("Day {}", absolute_day_index + 1),
                                                             ..Default::default()
                                                         };
                                                     }
+                                                } else {
+                                                    self.editing_entry = FertilityEntry {
+                                                        date: format!("Day {}", absolute_day_index + 1),
+                                                        ..Default::default()
+                                                    };
                                                 }
-                                            }
-                                        } else {
-                                            if ui.add(egui::Button::new(" ").min_size(egui::vec2(cell_size, cell_size))).clicked() {
-                                                // Same click logic as above, in case textures are missing
                                             }
                                         }
 
 
                                         if (col_index + 1) % 7 == 0 && (col_index + 1) != COLUMNS_PER_ROW {
                                             let painter = ui.painter();
-                                            let rect = ui.min_rect();
+                                            let rect = response.rect;
                                             let stroke = egui::Stroke::new(2.0, egui::Color32::BLACK);
-                                            let start = egui::pos2(rect.right() + 2.0, rect.top());
-                                            let end = egui::pos2(rect.right() + 2.0, rect.bottom());
+                                            let start = egui::pos2(rect.right() + 1.0, rect.top());
+                                            let end = egui::pos2(rect.right() + 1.0, rect.bottom());
                                             painter.line_segment([start, end], stroke);
                                         }
                                     }
