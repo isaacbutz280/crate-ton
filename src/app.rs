@@ -56,6 +56,7 @@ impl FertilityApp {
     /// Creates a new `FertilityApp`.
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         log::info!("Creating new FertilityApp");
+        Self::setup_styles(&cc.egui_ctx);
         // TODO: Replace with user input for the password.
         let password = "supersecretpassword";
         // TODO: Generate and store the salt securely.
@@ -105,13 +106,24 @@ impl FertilityApp {
 
         app
     }
+
+    fn setup_styles(ctx: &egui::Context) {
+        let mut style = (*ctx.style()).clone();
+        style.text_styles = [
+            (egui::TextStyle::Heading, egui::FontId::new(24.0, egui::FontFamily::Proportional)),
+            (egui::TextStyle::Body, egui::FontId::new(18.0, egui::FontFamily::Proportional)),
+            (egui::TextStyle::Button, egui::FontId::new(18.0, egui::FontFamily::Proportional)),
+            (egui::TextStyle::Small, egui::FontId::new(14.0, egui::FontFamily::Proportional)),
+        ].into();
+        ctx.set_style(style);
+    }
 }
 
 impl Default for FertilityApp {
     fn default() -> Self {
         log::debug!("Creating default FertilityApp");
         Self {
-            current_screen: Screen::default(),
+            current_screen: Screen::Welcome,
             chart_data: ChartData::default(),
             show_data_entry_popup: false,
             editing_entry: FertilityEntry::default(),
@@ -215,12 +227,13 @@ impl eframe::App for FertilityApp {
                 }
                 Screen::FertilityChart => {
                     const COLUMNS_PER_ROW: usize = 35;
-                    const CELL_SIZE: f32 = 25.0;
+                    let available_width = ui.available_width();
+                    let cell_size = available_width / COLUMNS_PER_ROW as f32;
 
                     egui::ScrollArea::vertical().show(ui, |ui| {
                         egui::Grid::new("fertility_chart_grid")
                             .spacing(egui::Vec2::new(1.0, 1.0))
-                            .min_col_width(CELL_SIZE)
+                            .min_col_width(cell_size)
                             .show(ui, |ui| {
                                 for i in 1..=COLUMNS_PER_ROW {
                                     ui.label(i.to_string());
@@ -248,7 +261,7 @@ impl eframe::App for FertilityApp {
                                         };
 
                                         if let Some(texture) = texture {
-                                            if ui.add(egui::ImageButton::new((texture.id(), egui::vec2(CELL_SIZE, CELL_SIZE)))).clicked() {
+                                            if ui.add(egui::ImageButton::new((texture.id(), egui::vec2(cell_size, cell_size)))).clicked() {
                                                 if absolute_day_index < self.chart_data.entries.len() && self.chart_data.entries[absolute_day_index].is_some() {
                                                     self.show_read_only_popup = true;
                                                     self.read_only_entry = self.chart_data.entries[absolute_day_index].clone();
@@ -275,7 +288,7 @@ impl eframe::App for FertilityApp {
                                                 }
                                             }
                                         } else {
-                                            if ui.add(egui::Button::new(" ").min_size(egui::vec2(CELL_SIZE, CELL_SIZE))).clicked() {
+                                            if ui.add(egui::Button::new(" ").min_size(egui::vec2(cell_size, cell_size))).clicked() {
                                                 // Same click logic as above, in case textures are missing
                                             }
                                         }
@@ -285,8 +298,8 @@ impl eframe::App for FertilityApp {
                                             let painter = ui.painter();
                                             let rect = ui.min_rect();
                                             let stroke = egui::Stroke::new(2.0, egui::Color32::BLACK);
-                                            let start = egui::pos2(rect.right() + 0.5, rect.top());
-                                            let end = egui::pos2(rect.right() + 0.5, rect.bottom());
+                                            let start = egui::pos2(rect.right() + 2.0, rect.top());
+                                            let end = egui::pos2(rect.right() + 2.0, rect.bottom());
                                             painter.line_segment([start, end], stroke);
                                         }
                                     }
